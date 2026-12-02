@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__NAME__ · CV graph</title>
+<style>
+:root{--bg:#fbfbfa;--fg:#1d2329;--muted:#5f6b76;--line:#c9d0d6;--panel:#ffffffee;--border:#e3e6e9;
+ --Person:#2c3e50;--Role:#2a7ab0;--Education:#7b5ea7;--Organization:#c0623b;--SkillGroup:#2e8b6e;--Skill:#5fb39a;--Credential:#c9a227;--Language:#8a94a0;--Seeks:#d1435b;--Place:#d98a9a}
+@media (prefers-color-scheme:dark){:root{--bg:#14181c;--fg:#e6e9ec;--muted:#9aa6b1;--line:#3a444e;--panel:#1c2228ee;--border:#2a323a;
+ --Person:#9fc1e0;--Role:#5aa7da;--Education:#a88bd6;--Organization:#e08a63;--SkillGroup:#4cbf98;--Skill:#86d0b8;--Credential:#e3c04f;--Language:#a7b0ba;--Seeks:#ef6b80;--Place:#eaa3b0}}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+svg{display:block;width:100vw;height:100vh;cursor:grab}
+.hdr{position:fixed;top:16px;left:16px;max-width:calc(100vw - 32px)}
+.hdr h1{margin:0;font-size:1.3rem}.hdr p{margin:2px 0 8px;color:var(--muted);font-size:.85rem}
+.legend{display:flex;flex-wrap:wrap;gap:6px}
+.legend button{border:1px solid var(--border);background:var(--panel);color:var(--fg);border-radius:999px;padding:3px 10px 3px 8px;font:inherit;font-size:.8rem;cursor:pointer;display:flex;align-items:center;gap:6px}
+.legend button.off{opacity:.35}.dot{width:10px;height:10px;border-radius:50%}
+#info{position:fixed;right:16px;bottom:16px;width:min(360px,calc(100vw - 32px));background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:12px 14px;display:none}
+#info h2{margin:0 0 2px;font-size:1rem}#info .t{color:var(--muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.08em}#info p{margin:6px 0 0}
+#info ul{margin:6px 0 0;padding-left:18px;color:var(--muted);font-size:.85rem;max-height:30vh;overflow:auto}
+text{fill:var(--fg);font-size:11px;pointer-events:none;paint-order:stroke;stroke:var(--bg);stroke-width:3px}
+.link{stroke:var(--line);stroke-width:1}.link.used{stroke-dasharray:3 3}
+.faded{opacity:.12}
+</style>
+</head>
+<body>
+<div class="hdr"><h1>__NAME__ · CV as a graph</h1>
+<p>Generated from a schema.org ontology. Drag, zoom, click a node. Dashed lines = skills used in a role.</p>
+<div class="legend" id="legend"></div></div>
+<svg id="g"></svg>
+<div id="info"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script>
+const data=__DATA__;
+const types=["Person","Role","Education","Organization","SkillGroup","Skill","Credential","Language","Seeks","Place"];
+const labels={SkillGroup:"Skill group",Seeks:"Looking for"};
+const css=t=>getComputedStyle(document.documentElement).getPropertyValue("--"+t).trim();
+const size={Person:18,Role:9,Education:8,Organization:9,SkillGroup:10,Skill:5,Credential:7,Language:6,Seeks:10,Place:6};
+const hidden=new Set();
+const svg=d3.select("#g"),W=innerWidth,H=innerHeight,root=svg.append("g");
+const zoom=d3.zoom().scaleExtent([.2,4]).on("zoom",e=>root.attr("transform",e.transform));svg.call(zoom);
+if(W<700){const k=.55;svg.call(zoom.transform,d3.zoomIdentity.translate(W/2*(1-k),(H/2+30)*(1-k)).scale(k));}
+const sim=d3.forceSimulation(data.nodes)
+ .force("link",d3.forceLink(data.links).id(d=>d.id).distance(l=>l.rel==="used"?90:l.rel==="includes"?40:70).strength(l=>l.rel==="used"?.05:.6))
+ .force("charge",d3.forceManyBody().strength(d=>d.type==="Skill"?-60:-220))
+ .force("center",d3.forceCenter(W/2,H/2+30)).force("collide",d3.forceCollide(d=>size[d.type]+4));
+const link=root.append("g").selectAll("line").data(data.links).join("line").attr("class",d=>"link "+(d.rel==="used"?"used":""));
+const node=root.append("g").selectAll("g").data(data.nodes).join("g").style("cursor","pointer")
+ .call(d3.drag().on("start",(e,d)=>{if(!e.active)sim.alphaTarget(.3).restart();d.fx=d.x;d.fy=d.y})
+ .on("drag",(e,d)=>{d.fx=e.x;d.fy=e.y}).on("end",(e,d)=>{if(!e.active)sim.alphaTarget(0);d.fx=null;d.fy=null}));
+node.append("circle").attr("r",d=>size[d.type]).attr("fill",d=>css(d.type));
+node.append("text").text(d=>d.label).attr("x",d=>size[d.type]+3).attr("y",4).style("font-weight",d=>d.type==="Person"?700:400);
+const nb=new Map(data.nodes.map(n=>[n.id,new Set([n.id])]));
+data.links.forEach(l=>{nb.get(l.source.id).add(l.target.id);nb.get(l.target.id).add(l.source.id)});
+let sel=null;
+function paint(){
+ node.style("display",d=>hidden.has(d.type)?"none":null).classed("faded",d=>sel&&!nb.get(sel.id).has(d.id));
+ link.style("display",d=>hidden.has(d.source.type)||hidden.has(d.target.type)?"none":null)
+  .classed("faded",d=>sel&&d.source.id!==sel.id&&d.target.id!==sel.id);
+}
+const info=document.getElementById("info");
+node.on("click",(e,d)=>{e.stopPropagation();sel=sel&&sel.id===d.id?null:d;paint();
+ if(!sel){info.style.display="none";return}
+ const rel=data.links.filter(l=>l.source.id===d.id||l.target.id===d.id)
+  .map(l=>{const o=l.source.id===d.id?l.target:l.source;return `<li>${l.rel} → ${o.label}</li>`}).join("");
+ info.innerHTML=`<div class="t">${labels[d.type]||d.type}</div><h2></h2>${d.info?"<p></p>":""}<ul>${rel}</ul>`;
+ info.querySelector("h2").textContent=d.label;if(d.info)info.querySelector("p").textContent=d.info;
+ info.style.display="block"});
+svg.on("click",()=>{sel=null;paint();info.style.display="none"});
+const lg=d3.select("#legend");
+types.filter(t=>data.nodes.some(n=>n.type===t)).forEach(t=>{
+ const b=lg.append("button").on("click",function(){hidden.has(t)?hidden.delete(t):hidden.add(t);this.classList.toggle("off");paint()});
+ b.append("span").attr("class","dot").style("background",css(t));b.append("span").text(labels[t]||t)});
+sim.on("tick",()=>{link.attr("x1",d=>d.source.x).attr("y1",d=>d.source.y).attr("x2",d=>d.target.x).attr("y2",d=>d.target.y);
+ node.attr("transform",d=>`translate(${d.x},${d.y})`)});
+</script>
+</body>
+</html>
