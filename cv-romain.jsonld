@@ -399,25 +399,11 @@
   ],
   "seeks": {
     "@type": "Demand",
-    "name": "Data AI Engineer position",
-    "description": "I am looking for a position as Data AI Engineer in the DACH region (Germany, Austria, Switzerland).",
-    "itemOffered": {
-      "@type": "Occupation",
-      "name": "Data AI Engineer"
-    },
-    "areaServed": [
-      {
-        "@type": "Country",
-        "name": "Germany"
-      },
-      {
-        "@type": "Country",
-        "name": "Austria"
-      },
-      {
-        "@type": "Country",
-        "name": "Switzerland"
-      }
-    ]
+    "name": "FILL IN: what you are looking for",
+    "description": "e.g. Lead / Principal data or AI engineering roles, semantic and ontology-driven data platforms",
+    "areaServed": {
+      "@type": "Place",
+      "name": "Munich / remote"
+    }
   }
 }
